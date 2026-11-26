@@ -51,3 +51,27 @@ A working port must demonstrate all of the following before it is called complet
 `.github/workflows/build-google-emulator.yml` now verifies the Android QEMU source layout, builds the emulator through Google's `android\\rebuild` entry point, and separately builds DSA's Windows x64 gfxstream host renderer. The two artifacts are deliberately separate until the ABI/transport integration is implemented and tested.
 
 The workflow is a build baseline, not proof of a bootable DSA VM. In particular, a successful QEMU build does not validate DSA's guest image, QEMU transport, task-window protocol or WHPX runtime integration.
+
+
+## DSA QEMU launch groundwork (v11)
+
+The Windows QEMU launch planner now has an explicit `GoogleAndroidEmulator` flavor. It
+selects `-machine type=ranchu,accel=whpx`, adds Google's `virtio-gpu-pci` device (the
+renderer is selected by the emulator fork's gfxstream configuration), and adds
+`virtio-vsock-pci,guest-cid=77`. The CID matches the Android Emulator convention in this supplied QEMU tree; the
+host remains CID 2 as expected by Linux `VMADDR_CID_HOST`. These are necessary device-level prerequisites for the DSA guest graphics and
+process/window streams, which use AF_VSOCK ports 5566 and 5567.
+
+This does **not** yet start the Google emulator QEMU binary from DSA's VM manager. The
+existing launcher is still a plan builder and is not connected to `AndroidVmLauncher`.
+Also, Google's emulator virtio-vsock implementation routes connections through its
+emulator-side pipe/transport glue; it is not automatically a generic Windows host AF_VSOCK
+listener for DSA's renderer. The next integration must register a host transport/service
+for DSA's ports (or implement a QEMU-side transport adapter) and test reconnect, framing,
+authentication, and backpressure. Do not treat the presence of the virtio-vsock PCI device
+as proof that ports 5566/5567 are connected.
+
+The source verifier now checks the Android virtio-vsock implementation and the launch
+configuration present in the supplied Google QEMU tree. The build script also checks for
+actual `.exe`/`.dll` output and invokes `rebuild.cmd` through `cmd.exe` to capture its exit
+code reliably.

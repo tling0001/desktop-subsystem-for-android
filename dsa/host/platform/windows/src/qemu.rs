@@ -29,6 +29,8 @@ pub enum QemuFlavor {
     Upstream,
     /// cmspam/winq-emu-qemu fork. Its WHPX host CPU passthrough is fork-specific.
     WinqEmu,
+    /// Google's Android Emulator QEMU fork with Ranchu and its Android virtio-vsock device.
+    GoogleAndroidEmulator,
 }
 
 #[derive(Debug, Clone)]
@@ -61,6 +63,9 @@ impl QemuConfig {
     }
     pub fn winq_emu(executable: impl Into<PathBuf>) -> Self {
         Self { flavor: QemuFlavor::WinqEmu, ..Self::upstream(executable) }
+    }
+    pub fn google_android_emulator(executable: impl Into<PathBuf>) -> Self {
+        Self { flavor: QemuFlavor::GoogleAndroidEmulator, ..Self::upstream(executable) }
     }
 }
 
@@ -121,9 +126,14 @@ pub fn plan(config: &AndroidVmConfig, qemu: &QemuConfig) -> Result<QemuPlan, Str
         return Err(message.into());
     }
 
+    let (machine, cpu) = match qemu.flavor {
+        QemuFlavor::GoogleAndroidEmulator => ("type=ranchu,accel=whpx", "max"),
+        QemuFlavor::WinqEmu => ("q35,accel=whpx", "host"),
+        QemuFlavor::Upstream => ("q35,accel=whpx", "max"),
+    };
     let mut args = vec![
-        "-machine".into(), "q35,accel=whpx".into(),
-        "-cpu".into(), match qemu.flavor { QemuFlavor::WinqEmu => "host", QemuFlavor::Upstream => "max" }.into(),
+        "-machine".into(), machine.into(),
+        "-cpu".into(), cpu.into(),
         "-smp".into(), config.processors.to_string(),
         "-m".into(), memory.to_string(),
         "-kernel".into(), config.kernel.to_string_lossy().into_owned(),
@@ -151,6 +161,17 @@ pub fn plan(config: &AndroidVmConfig, qemu: &QemuConfig) -> Result<QemuPlan, Str
     if config.system_image.is_some() { args.extend(["-device".into(), "virtio-blk-pci,drive=dsa-system".into()]); }
     if config.pstore_disk.is_some() { args.extend(["-device".into(), "virtio-blk-pci,drive=dsa-pstore".into()]); }
     if config.addon_disk.is_some() { args.extend(["-device".into(), "virtio-blk-pci,drive=dsa-addons".into()]); }
+
+    // Google's emulator QEMU includes its own virtio-vsock implementation and host glue.
+    // DSA guest services use AF_VSOCK to reach the host. This device is required for the
+    // graphics stream (5566), process/window stream (5567), and other guest services.
+    if qemu.flavor == QemuFlavor::GoogleAndroidEmulator {
+        // The supplied Android Emulator fork wires its gfxstream renderer through its
+        // virtio-gpu implementation; this is not the generic upstream virgl device.
+        args.extend(["-device".into(), "virtio-gpu-pci".into()]);
+        // DSA guest services use AF_VSOCK for graphics/process streams and other host APIs.
+        args.extend(["-device".into(), "virtio-vsock-pci,guest-cid=77".into()]);
+    }
 
     // Graphics device selection. WINQ-EMU currently supplies a Windows virglrenderer
     // port; it is a whole-guest display fallback, not DSA's per-task surface pipeline.
@@ -212,6 +233,16 @@ mod tests {
     fn flavor_cpu_choice() {
         assert_eq!(QemuFlavor::Upstream, QemuConfig::upstream("qemu.exe").flavor);
         assert_eq!(QemuFlavor::WinqEmu, QemuConfig::winq_emu("qemu.exe").flavor);
+        assert_eq!(QemuFlavor::GoogleAndroidEmulator, QemuConfig::google_android_emulator("qemu.exe").flavor);
+    }
+    #[test]
+    fn google_emulator_uses_ranchu_and_vsock_for_dsa_services() {
+        let config = QemuConfig::google_android_emulator("emulator-qemu.exe");
+        let plan = plan(&test_config(), &config).unwrap();
+        assert!(plan.args.windows(2).any(|w| w == ["-machine", "type=ranchu,accel=whpx"]));
+        assert!(plan.args.iter().any(|a| a == "virtio-vsock-pci,guest-cid=77"));
+        assert!(plan.args.iter().any(|a| a == "virtio-gpu-pci"));
+        assert!(plan.args.windows(2).any(|w| w == ["-cpu", "max"]));
     }
     #[test]
     fn forwarding_uses_single_network_device() {

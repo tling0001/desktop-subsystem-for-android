@@ -528,3 +528,14 @@ The Google Android Emulator QEMU workflow now validates the supplied Android QEM
 ### Google Android Emulator QEMU (experimental)
 
 The Windows Google Emulator QEMU build is run through `.github/workflows/build-google-emulator.yml`. The workflow checks out DSA, syncs the AOSP emulator manifest, validates the Ranchu/gfxstream/multi-display source interfaces, invokes Google's Windows `android/rebuild.cmd`, and uploads the emulator and DSA renderer artifacts. See `docs/qemu-google/PORTING-PLAN.md` for the current multi-window integration boundary. This backend is experimental and does not replace the HCS runtime.
+
+
+### Experimental Google Android Emulator QEMU backend
+
+The Windows QEMU launch planner includes an opt-in Google Android Emulator flavor using
+Ranchu, WHPX, and the emulator's virtio-vsock device. It remains experimental: DSA's host
+services are not yet registered with Google's emulator-side vsock transport, and the
+QEMU process is not yet wired into the normal VM lifecycle. See
+[`docs-qemu-google-multiwindow.md`](docs-qemu-google-multiwindow.md). Build the emulator
+from GitHub Actions using **Build Google Android Emulator QEMU (Windows)**; source sync
+should remain enabled on a fresh runner.
