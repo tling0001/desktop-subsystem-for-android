@@ -5,10 +5,11 @@ $required = @(
   'android-qemu2-glue/emulation/virtio-gpu-gfxstream-renderer.cpp',
   'android-qemu2-glue/display.cpp',
   'android-qemu2-glue/qemu-display-agent-impl.cpp',
+  'android-qemu2-glue/qemu-multi-display-agent-impl.cpp',
   'hw/arm/ranchu.c',
   'hw/display/virtio-gpu.c',
   'android/docs/WINDOWS-DEV.md',
-  'android/rebuild'
+  'android/rebuild.cmd'
 )
 foreach ($relative in $required) {
   $path = Join-Path $QemuSource $relative
@@ -21,4 +22,8 @@ foreach ($symbol in @('stream_renderer_init','stream_renderer_create_blob','stre
 $ranchu = Get-Content (Join-Path $QemuSource 'hw/arm/ranchu.c') -Raw
 if (-not $ranchu.Contains('DEFINE_MACHINE("ranchu"')) { throw 'Ranchu machine registration was not found.' }
 Write-Host 'Google Android Emulator QEMU source checks passed.'
-Write-Host 'Detected: Ranchu board, virtio-gpu gfxstream loader, Android display glue and Windows build entry point.'
+$multiDisplay = Get-Content (Join-Path $QemuSource 'android-qemu2-glue/qemu-multi-display-agent-impl.cpp') -Raw
+foreach ($symbol in @('setMultiDisplay','createDisplay','destroyDisplay','setDisplayPose','getDisplayColorBuffer','setDisplayColorBuffer')) {
+  if (-not $multiDisplay.Contains($symbol)) { throw "Android multi-display agent is missing $symbol" }
+}
+Write-Host 'Detected: Ranchu board, gfxstream renderer ABI, Android display glue, multi-display agent and Windows rebuild.cmd.'

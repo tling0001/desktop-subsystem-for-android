@@ -523,3 +523,8 @@ The experimental Windows/WHPX port is evaluating Google's Android Emulator QEMU 
 ## Google Android Emulator QEMU and DSA multi-window
 
 The Google Android Emulator QEMU workflow now validates the supplied Android QEMU source layout, builds the emulator using Google's Windows build entry point, and separately builds DSA's Windows gfxstream host renderer. These are separate artifacts: Google's `stream_renderer_*` ABI and DSA's `dsa_gfx_*` multi-display API are not interchangeable. See `docs-qemu-google-multiwindow.md` for the integration boundary and multi-window acceptance criteria.
+
+
+### Google Android Emulator QEMU (experimental)
+
+The Windows Google Emulator QEMU build is run through `.github/workflows/build-google-emulator.yml`. The workflow checks out DSA, syncs the AOSP emulator manifest, validates the Ranchu/gfxstream/multi-display source interfaces, invokes Google's Windows `android/rebuild.cmd`, and uploads the emulator and DSA renderer artifacts. See `docs/qemu-google/PORTING-PLAN.md` for the current multi-window integration boundary. This backend is experimental and does not replace the HCS runtime.

@@ -24,14 +24,17 @@ try {
     if ($LASTEXITCODE -ne 0) { throw "repo sync failed ($LASTEXITCODE)" }
   }
   $qemu = Join-Path $Workspace 'external\qemu'
-  if (-not (Test-Path (Join-Path $qemu 'android\rebuild'))) { throw 'external/qemu/android/rebuild was not found. Sync the source first.' }
+  $rebuild = Join-Path $qemu 'android\rebuild.cmd'
+  if (-not (Test-Path -LiteralPath $rebuild)) { throw 'external/qemu/android/rebuild.cmd was not found. Sync the source first.' }
   & (Join-Path $PSScriptRoot 'verify-emulator-source.ps1') -QemuSource $qemu
-  if ($LASTEXITCODE -ne 0) { throw 'Android Emulator QEMU source verification failed.' }
+  # A PowerShell verifier reports failure by throwing; LASTEXITCODE is only meaningful
+  # for native executables and may be null/stale after a reused workspace.
   Push-Location $qemu
   try {
-    & .\android\rebuild --help
-    if ($LASTEXITCODE -ne 0) { throw 'Emulator rebuild help probe failed; build environment may be incomplete.' }
-    & .\android\rebuild
+    # The checked-in Windows entry point is rebuild.cmd (not an extensionless rebuild
+    # script). Do not run a --help probe: the wrapper forwards arguments to the real
+    # CMake driver and may treat --help as a configure/build invocation.
+    & $rebuild
     if ($LASTEXITCODE -ne 0) { throw "Android Emulator build failed ($LASTEXITCODE)" }
   } finally { Pop-Location }
   $objs = Join-Path $qemu 'objs'

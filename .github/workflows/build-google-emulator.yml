@@ -22,21 +22,43 @@ jobs:
     runs-on: windows-2022
     timeout-minutes: 360
     steps:
+      - name: Check out DSA source
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
       - name: Install source/build prerequisites
         shell: pwsh
         run: |
-          choco install -y git python visualstudio2022buildtools visualstudio2022-workload-vctools visualstudio2022-workload-nativedesktop
+          choco install -y visualstudio2022buildtools visualstudio2022-workload-vctools visualstudio2022-workload-nativedesktop
+      - name: Validate checked-in Google QEMU integration scripts
+        shell: pwsh
+        run: |
+          $verify = Join-Path $env:GITHUB_WORKSPACE ".github\scripts\qemu-google\verify-emulator-source.ps1"
+          if (-not (Test-Path -LiteralPath $verify)) { throw "Source verifier missing: $verify" }
       - name: Build Android Emulator QEMU
         shell: pwsh
         run: |
           $buildParams = @{ Workspace = "$env:RUNNER_TEMP\dsa-google-emulator"; Branch = "${{ inputs.branch }}" }
           if ("${{ inputs.sync }}" -eq "true") { $buildParams.Sync = $true }
-          .github/scripts/qemu-google/build-emulator.ps1 @buildParams
+          $buildScript = Join-Path $env:GITHUB_WORKSPACE ".github\scripts\qemu-google\build-emulator.ps1"
+          if (-not (Test-Path -LiteralPath $buildScript)) { throw "Build script missing after checkout: $buildScript" }
+          & $buildScript @buildParams
       - name: Build DSA multi-display gfxstream host renderer
         shell: pwsh
         run: |
           $out = "$env:RUNNER_TEMP\dsa-gfxstream-host"
-          .\dsa\graphics\host\build.ps1 -ScratchDir "$env:RUNNER_TEMP\dsa-gfxstream-deps" -OutDir $out -Platform x64
+          & (Join-Path $env:GITHUB_WORKSPACE "dsa\graphics\host\build.ps1") -ScratchDir "$env:RUNNER_TEMP\dsa-gfxstream-deps" -OutDir $out -Platform x64
+      - name: Save source manifest for reproducibility
+        if: always()
+        shell: pwsh
+        run: |
+          $workspace = Join-Path $env:RUNNER_TEMP "dsa-google-emulator"
+          if (Test-Path (Join-Path $workspace ".repo\manifest.xml")) {
+            New-Item -ItemType Directory -Force -Path "$env:RUNNER_TEMP\dsa-build-metadata" | Out-Null
+            Copy-Item (Join-Path $workspace ".repo\manifest.xml") "$env:RUNNER_TEMP\dsa-build-metadata\manifest.xml"
+          }
       - name: Upload emulator build output
         uses: actions/upload-artifact@v4
         with:
@@ -44,6 +66,14 @@ jobs:
           path: ${{ runner.temp }}\dsa-google-emulator\external\qemu\objs\
           if-no-files-found: error
           retention-days: 7
+      - name: Upload build metadata
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: google-android-emulator-build-metadata
+          path: ${{ runner.temp }}\dsa-build-metadata\
+          if-no-files-found: ignore
+          retention-days: 30
       - name: Upload DSA gfxstream host renderer
         uses: actions/upload-artifact@v4
         with:
