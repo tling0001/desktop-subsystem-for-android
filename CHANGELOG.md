@@ -35,3 +35,6 @@ The first stable release of Desktop Subsystem for Android™ (DSA) on Windows 11
 - Linux and macOS hosts are in development.
 
 Android is a trademark of Google LLC.
+
+### QEMU port iteration
+- Moved Android Emulator source sync/build orchestration to GitHub Actions (.github/scripts/qemu-google and .github/workflows/build-google-emulator.yml); no local source-build helper is intended.

@@ -129,6 +129,8 @@ pub mod picture_region;
 pub mod pipe;
 pub mod pmem_disk;
 pub mod power;
+/// Experimental QEMU/WHPX VM backend command builder.
+pub mod qemu;
 #[cfg(windows)]
 pub mod profile;
 pub mod render_gpu;

@@ -497,3 +497,29 @@ companies. DSA is not affiliated with, endorsed by or sponsored by Microsoft or 
     <img alt="Star history of thisisthepy/desktop-subsystem-for-android" src="https://api.star-history.com/svg?repos=thisisthepy/desktop-subsystem-for-android&type=Date" width="720" />
   </picture>
 </a>
+
+### Experimental QEMU/WHPX exploration
+
+An experimental QEMU/WHPX command-plan scaffold is in `dsa/host/platform/windows/src/qemu.rs`. It includes upstream and WINQ-EMU fork flavors, command rendering/spawning, basic virtio devices, user networking, and QEMU-oriented console parameters. It is **not yet wired into the supported HCS launcher, service, installer, or settings**. See [`docs/qemu-whpx-experiment.md`](docs/qemu-whpx-experiment.md) for limitations and staged integration plans. The existing task-separated Windows window architecture and its graphics dependency are documented in [`docs/qemu-winq-multiwindow-port.md`](docs/qemu-winq-multiwindow-port.md).
+
+
+
+### Experimental QEMU/WINQ-EMU graphics
+
+The QEMU experiment now has an explicit virgl graphics smoke-test mode. The Windows gfxstream renderer build already exists, but the QEMU virtio-gpu/rutabaga gfxstream device and task-aware surface bridge remain a separate unfinished port. See [the Windows QEMU graphics port notes](docs/qemu-winq-gfxstream-port.md).
+
+### Experimental Windows QEMU graphics direction
+
+For the QEMU/WHPX experiment, Android Emulator's fork of QEMU and Goldfish gfxstream integration
+is now the preferred graphics-port target. Generic QEMU/rutabaga gfxstream remains an alternative,
+and WINQ-EMU virgl is only an interim smoke-test fallback. See
+`docs/qemu-winq-gfxstream-port.md` for status and staged work; none of these experimental graphics
+paths currently claim full DSA multi-window parity.
+
+### Experimental Windows QEMU backend research
+
+The experimental Windows/WHPX port is evaluating Google's Android Emulator QEMU (Ranchu/Goldfish + gfxstream) as its Android-native graphics base. See [`docs/qemu-winq-gfxstream-port.md`](docs/qemu-winq-gfxstream-port.md), [`docs/qemu-google/PORTING-PLAN.md`](docs/qemu-google/PORTING-PLAN.md), and the source-workspace helper `GitHub Actions workflow `Build Google Android Emulator QEMU (Windows)``. This backend is not yet operational and does not replace the default HCS VM backend.
+
+## Google Android Emulator QEMU and DSA multi-window
+
+The Google Android Emulator QEMU workflow now validates the supplied Android QEMU source layout, builds the emulator using Google's Windows build entry point, and separately builds DSA's Windows gfxstream host renderer. These are separate artifacts: Google's `stream_renderer_*` ABI and DSA's `dsa_gfx_*` multi-display API are not interchangeable. See `docs-qemu-google-multiwindow.md` for the integration boundary and multi-window acceptance criteria.

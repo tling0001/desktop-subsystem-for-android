@@ -1,0 +1,53 @@
+name: Build Google Android Emulator QEMU (Windows)
+
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: Android Emulator manifest branch
+        required: true
+        default: emu-master-dev
+        type: string
+      sync:
+        description: Sync AOSP source before building (large download)
+        required: true
+        default: true
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 360
+    steps:
+      - name: Install source/build prerequisites
+        shell: pwsh
+        run: |
+          choco install -y git python visualstudio2022buildtools visualstudio2022-workload-vctools visualstudio2022-workload-nativedesktop
+      - name: Build Android Emulator QEMU
+        shell: pwsh
+        run: |
+          $buildParams = @{ Workspace = "$env:RUNNER_TEMP\dsa-google-emulator"; Branch = "${{ inputs.branch }}" }
+          if ("${{ inputs.sync }}" -eq "true") { $buildParams.Sync = $true }
+          .github/scripts/qemu-google/build-emulator.ps1 @buildParams
+      - name: Build DSA multi-display gfxstream host renderer
+        shell: pwsh
+        run: |
+          $out = "$env:RUNNER_TEMP\dsa-gfxstream-host"
+          .\dsa\graphics\host\build.ps1 -ScratchDir "$env:RUNNER_TEMP\dsa-gfxstream-deps" -OutDir $out -Platform x64
+      - name: Upload emulator build output
+        uses: actions/upload-artifact@v4
+        with:
+          name: google-android-emulator-windows-build
+          path: ${{ runner.temp }}\dsa-google-emulator\external\qemu\objs\
+          if-no-files-found: error
+          retention-days: 7
+      - name: Upload DSA gfxstream host renderer
+        uses: actions/upload-artifact@v4
+        with:
+          name: dsa-gfxstream-host-windows-x64
+          path: ${{ runner.temp }}\dsa-gfxstream-host\dist\
+          if-no-files-found: error
+          retention-days: 7
